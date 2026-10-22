@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@mdaemon/logfile?color=blue)](https://www.npmjs.com/package/@mdaemon/logfile)
 [![license](https://img.shields.io/npm/l/@mdaemon/logfile?color=green)](LICENSE)
 [![node](https://img.shields.io/node/v/@mdaemon/logfile)](https://nodejs.org)
-[![install size](https://packagephobia.com/badge?p=@mdaemon/logfile)](https://packagephobia.com/result?p=@mdaemon/logfile)
+[![install size](https://img.shields.io/npm/unpacked-size/@mdaemon/logfile)](https://packagephobia.com/result?p=@mdaemon/logfile)
 [![CI](https://github.com/mdaemon-technologies/logfile/actions/workflows/node.js.yml/badge.svg)](https://github.com/mdaemon-technologies/logfile/actions/workflows/node.js.yml)
 
 A node logging utility
