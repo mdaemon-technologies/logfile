@@ -2,45 +2,47 @@
  * Regression tests for confirmed defects.
  *
  * Every test in this file asserts the CORRECT behaviour, not the current one.
- * Tests for defects that are still open are marked `it.failing`, which passes
+ * Tests for defects that are still open are marked `it.fails`, which passes
  * while the body fails and, crucially, FAILS once the body starts passing. So
- * landing a fix turns its test red until the `.failing` marker is removed,
+ * landing a fix turns its test red until the `.fails` marker is removed,
  * which is what stops a fix from shipping without its regression test being
  * armed.
  *
- * When you fix a defect: drop `.failing` from its test and confirm it is green.
+ * When you fix a defect: drop `.fails` from its test and confirm it is green.
  *
- * Directories used here are unique to this file. Jest runs test files in
+ * Directories used here are unique to this file. Vitest runs test files in
  * parallel workers, so sharing ./logs with unified.test.ts would race against
  * that suite's afterEach cleanup.
  */
 import { getLogFile, fs } from './test-helper';
+import type { FileSystem } from './filesystem';
 
 /**
  * Fails a single appendFileSync call so error paths that only trigger on a
- * partial write can be reached. Held on globalThis because a jest.mock factory
- * is hoisted above module-scope declarations and may not close over them.
+ * partial write can be reached. Reset after every test.
  */
-declare global {
-  // eslint-disable-next-line no-var
-  var __failAppend: ((path: string, data: string) => boolean) | null;
-}
-globalThis.__failAppend = null;
+let failAppend: ((path: string, data: string) => boolean) | null = null;
 
-jest.mock('fs', () => {
-  const actual = jest.requireActual('fs');
-  return {
-    ...actual,
-    appendFileSync: (path: any, data: any, ...rest: any[]) => {
-      if (globalThis.__failAppend && globalThis.__failAppend(String(path), String(data))) {
-        const error: NodeJS.ErrnoException = new Error(`EPERM: operation not permitted, open '${path}'`);
-        error.code = 'EPERM';
-        throw error;
-      }
-      return actual.appendFileSync(path, data, ...rest);
-    },
-  };
-});
+/**
+ * The real filesystem, except that appendFileSync fails when failAppend says
+ * so. Injected through the `fileSystem` option rather than by mocking the fs
+ * module: a module mock only reaches code loaded with `import`, and the
+ * compiled-cjs target loads dist/logfile.cjs, whose own require("fs") it
+ * would never see.
+ */
+const failingFs: FileSystem = {
+  appendFileSync: (path, data) => {
+    if (failAppend && failAppend(path, data)) {
+      const error: NodeJS.ErrnoException = new Error(`EPERM: operation not permitted, open '${path}'`);
+      error.code = 'EPERM';
+      throw error;
+    }
+    fs.appendFileSync(path, data);
+  },
+  existsSync: (path) => fs.existsSync(path),
+  mkdirSync: (path, options) => { fs.mkdirSync(path, options); },
+  statSync: (path) => fs.statSync(path),
+};
 
 let LogFile: any;
 
@@ -62,11 +64,11 @@ const scratch = (name: string): string => {
  * Builds a logger that is always stopped during teardown.
  *
  * A test asserting an open defect fails before its own stop() call, and a
- * running logger holds two intervals that keep the Jest worker alive. Tests
+ * running logger holds two intervals that keep the test worker alive. Tests
  * that are about shutdown still call stop() themselves; stop() is idempotent.
  */
 const newLogger = (options: Record<string, unknown>): any => {
-  const logger = new LogFile({ logLevel: LogFile.DEBUG, ...options });
+  const logger = new LogFile({ logLevel: LogFile.DEBUG, fileSystem: failingFs, ...options });
   LOGGERS.add(logger);
   return logger;
 };
@@ -83,12 +85,12 @@ const sizesIn = (dir: string): Record<string, number> => {
 const basename = (p: string): string => p.split('/').pop() as string;
 
 afterEach(() => {
-  globalThis.__failAppend = null;
+  failAppend = null;
   for (const logger of LOGGERS) {
     try { logger.stop(); } catch { /* teardown must not mask the real failure */ }
   }
   LOGGERS.clear();
-  jest.useRealTimers();
+  vi.useRealTimers();
   for (const dir of DIRS) {
     if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -210,7 +212,7 @@ describe('B5 size rollover failure handling', () => {
 
     // Fail only the end banner: the entry append succeeds, so the size check
     // runs and then cannot close the oversized file.
-    globalThis.__failAppend = (_path, data) => data.includes('Log Ended');
+    failAppend = (_path, data) => data.includes('Log Ended');
 
     for (let i = 0; i < 10; i++) logger.info('padding entry to exceed the size limit');
     logger.flushSync();
@@ -221,7 +223,7 @@ describe('B5 size rollover failure handling', () => {
     expect(fs.statSync(wedged).size).toBeGreaterThanOrEqual(300);
     expect(logger.file()).not.toBe(wedged);
 
-    globalThis.__failAppend = null;
+    failAppend = null;
     logger.stop();
   });
 
@@ -231,12 +233,12 @@ describe('B5 size rollover failure handling', () => {
     logger.start();
     const target = logger.file();
 
-    globalThis.__failAppend = (_path, data) => data.includes('Log Ended');
+    failAppend = (_path, data) => data.includes('Log Ended');
     for (let i = 0; i < 10; i++) logger.info('padding entry to exceed the size limit');
     logger.flushSync();
-    globalThis.__failAppend = null;
+    failAppend = null;
 
-    // The `it.failing` test above asserts this too, where a failure would be
+    // The `it.fails` test above asserts this too, where a failure would be
     // silently swallowed. Verified here so a broken setup cannot hide.
     expect(fs.statSync(target).size).toBeGreaterThanOrEqual(300);
   });
@@ -246,12 +248,12 @@ describe('B5 size rollover failure handling', () => {
     const logger = newLogger({ dir, maxFileSize: 300 });
     logger.start();
 
-    globalThis.__failAppend = (_path, data) => data.includes('Log Ended');
+    failAppend = (_path, data) => data.includes('Log Ended');
 
     for (let i = 0; i < 10; i++) logger.info(`entry ${i} padding padding padding`);
     logger.flushSync();
 
-    globalThis.__failAppend = null;
+    failAppend = null;
     logger.stop();
 
     expect(readAll(dir)).toContain('entry 9');
@@ -293,7 +295,7 @@ describe('B6 restart onto an oversized file', () => {
     first.flushSync();
     first.stop();
 
-    // Same reasoning as B5's precondition: asserted inside `it.failing` above,
+    // Same reasoning as B5's precondition: asserted inside `it.fails` above,
     // so it needs an independent check that actually reports.
     expect(Math.max(...Object.values(sizesIn(dir)))).toBeGreaterThan(maxFileSize);
   });
@@ -394,8 +396,8 @@ describe('B10 file paths before start and after stop', () => {
 describe('B11 size rollover naming when date rollover is disabled', () => {
   it('should name suffixed files after the date the file was opened', () => {
     const dir = scratch('b11');
-    jest.useFakeTimers({ doNotFake: ['nextTick'] });
-    jest.setSystemTime(new Date(2030, 3, 1, 12, 0, 0));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2030, 3, 1, 12, 0, 0));
 
     const logger = newLogger({ dir, rollover: false, maxFileSize: 300 });
     logger.start();
@@ -405,7 +407,7 @@ describe('B11 size rollover naming when date rollover is disabled', () => {
     // rollOver() advances this.date even with rollover disabled, while
     // currentFile keeps its original date, so the suffixed name has to come
     // from the file's own date rather than from today.
-    jest.setSystemTime(new Date(2030, 3, 2, 12, 0, 0));
+    vi.setSystemTime(new Date(2030, 3, 2, 12, 0, 0));
     for (let i = 0; i < 20; i++) logger.info('still the same file, rollover is off');
     logger.flushSync();
     logger.stop();

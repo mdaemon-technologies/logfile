@@ -52,8 +52,8 @@ describe('formatTimestamps', () => {
 
   it('should agree with the single-part helpers for the same instant', () => {
     // The helpers read the clock themselves, so pin it first.
-    jest.useFakeTimers({ doNotFake: ['nextTick'] });
-    jest.setSystemTime(instant);
+    vi.useFakeTimers();
+    vi.setSystemTime(instant);
     try {
       for (const useServerTime of [true, false]) {
         const combined = formatTimestamps(useServerTime);
@@ -62,7 +62,7 @@ describe('formatTimestamps', () => {
         expect(combined.dateTime).toBe(getDateTime(useServerTime));
       }
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 

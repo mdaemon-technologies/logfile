@@ -18,7 +18,7 @@ beforeAll(async () => {
 /** The help text, captured from the return value rather than the console. */
 const help = (): string => {
   const logger = new LogFile({ dir: './contract-logs' });
-  const spy = jest.spyOn(console, 'log').mockImplementation(() => {});
+  const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
   try {
     return String(logger.getHelp());
   } finally {
@@ -50,7 +50,7 @@ afterEach(() => {
 describe('getHelp', () => {
   it('should return the help text, not just print it', () => {
     const logger = new LogFile({ dir: './contract-logs' });
-    const spy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       // Deliberately not String()-wrapped: that would turn a void return into
       // the truthy string "undefined" and the test would pass regardless.
@@ -64,7 +64,7 @@ describe('getHelp', () => {
 
   it('should still print, so existing callers keep working', () => {
     const logger = new LogFile({ dir: './contract-logs' });
-    const spy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       const returned = String(logger.getHelp());
       expect(spy).toHaveBeenCalledTimes(1);

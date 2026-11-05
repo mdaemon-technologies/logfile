@@ -28,8 +28,8 @@ let logger: any;
 beforeEach(() => {
   // Freeze the clock before construction: the logger records the flush time
   // when it is built, and an unfrozen clock would let the idle timeout fire.
-  jest.useFakeTimers({ doNotFake: ['nextTick'] });
-  jest.setSystemTime(new Date(2031, 0, 15, 9, 0, 0));
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2031, 0, 15, 9, 0, 0));
 });
 
 afterEach(() => {
@@ -37,7 +37,7 @@ afterEach(() => {
     logger.stop();
     logger = null;
   }
-  jest.useRealTimers();
+  vi.useRealTimers();
   if (fs.existsSync(DIR)) fs.rmSync(DIR, { recursive: true, force: true });
 });
 
@@ -99,7 +99,7 @@ describe('idle timeout threshold', () => {
 
     // Past the buffer timeout, so the next entry flushes immediately rather
     // than waiting for the interval.
-    jest.setSystemTime(new Date(2031, 0, 15, 9, 0, 5));
+    vi.setSystemTime(new Date(2031, 0, 15, 9, 0, 5));
     logger.info('second');
 
     expect(onDisk()).toContain('first');

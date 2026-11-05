@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { createRequire } from 'module';
 import { getDate, getTime, getDateTime, endWithNewLine, stringifyArgs } from './util';
 
 // Re-export utility functions used by the source index.ts that wouldn't be
@@ -24,8 +25,10 @@ async function getLogFileModule() {
 
     case 'compiled-cjs':
     default:
-      // Test the CommonJS build (default)
-      return require('../dist/logfile.cjs');
+      // Test the CommonJS build (default). Loaded with Node's own require, as
+      // a consumer would: test files are ES modules, so there is no global
+      // require to call.
+      return createRequire(import.meta.url)('../dist/logfile.cjs');
   }
 }
 

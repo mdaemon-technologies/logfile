@@ -5,6 +5,31 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.8.2] - 2026-11-05
+
+### Changed
+
+- The published bundles are built with Vite 8 instead of rollup, from source
+  compiled with TypeScript 7. The public API, the published type declarations
+  and the supported Node versions (18 and later) are unchanged, and no code
+  changes are needed to upgrade.
+- `require("@mdaemon/logfile")` still returns the `LogFile` class itself, and
+  the CommonJS bundle still runs in strict mode.
+- The test suite runs on Vitest instead of Jest. Because Vitest needs Node
+  22.12 or later, CI runs the full suite on Node 22, 24 and 26, and checks the
+  built bundles on Node 18 and 20 with a dependency-free `node:test` smoke
+  suite, so every supported Node version is still tested.
+
+## [3.8.1] - 2026-09-21
+
+### Changed
+
+- `package.json` declares the supported Node versions with
+  `"engines": { "node": ">=18" }`, so package managers can warn when the
+  package is installed on an older Node.
+- The README is reorganized, with separate ES module and CommonJS usage
+  sections and npm, license, Node version, install size and CI badges.
+
 ## [3.8.0] - 2026-09-10
 
 ### Added
@@ -267,5 +292,7 @@ reachable from any circular object (availability), buffer growth under write
 failure (availability), prefix duplication via `$` patterns and escape-sequence
 residue (log integrity), and traversal via a caller-supplied `fileFormat`.
 
+[3.8.2]: https://www.npmjs.com/package/@mdaemon/logfile/v/3.8.2
+[3.8.1]: https://www.npmjs.com/package/@mdaemon/logfile/v/3.8.1
 [3.8.0]: https://www.npmjs.com/package/@mdaemon/logfile/v/3.8.0
 [3.7.0]: https://www.npmjs.com/package/@mdaemon/logfile/v/3.7.0

@@ -2,6 +2,7 @@
 import { getLogFile, fs } from './test-helper';
 import { execFileSync } from 'child_process';
 import * as path from 'path';
+import type { MockInstance } from 'vitest';
 
 let LogFile: any;
 let logFile: any;
@@ -25,12 +26,12 @@ beforeAll(async () => {
 });
 
 describe("LogFile", () => {
-  let spy: null | jest.SpyInstance = null;
+  let spy: null | MockInstance = null;
   
   beforeEach(async () => {
     logFile = new LogFile({ logLevel: LogFile.DEBUG });
     logFile.start();
-    spy = jest.spyOn(logFile, "log");
+    spy = vi.spyOn(logFile, "log");
   });
   afterEach(async () => {
     logFile.stop();
@@ -220,7 +221,7 @@ describe("LogFile", () => {
   });
   
   it('should flush logs synchronously when critical is called', () => {
-    const flushSyncSpy = jest.spyOn(logFile, 'flushSync');
+    const flushSyncSpy = vi.spyOn(logFile, 'flushSync');
     
     logFile.critical('Critical error happened');
 
@@ -250,15 +251,15 @@ describe("LogFile", () => {
   });
     it('should handle process termination signals', () => {
     // Mock the process.exit to prevent actual exit
-    const exitSpy = jest.spyOn(process, 'exit');
+    const exitSpy = vi.spyOn(process, 'exit');
     
     // Create a logger with process handlers enabled
     const handlerLogFile = new LogFile({ logLevel: LogFile.DEBUG, registerProcessHandlers: true });
     handlerLogFile.start();
     
     // Create a spy on the flushSync method
-    const flushSyncSpy = jest.spyOn(handlerLogFile, 'flushSync');
-    const stopSpy = jest.spyOn(handlerLogFile, 'stop');
+    const flushSyncSpy = vi.spyOn(handlerLogFile, 'flushSync');
+    const stopSpy = vi.spyOn(handlerLogFile, 'stop');
     
     // Simulate SIGINT signal (Ctrl+C)
     process.emit('SIGINT');
@@ -274,15 +275,15 @@ describe("LogFile", () => {
   
   it('should handle uncaught exceptions', () => {
     // Mock the process.exit to prevent actual exit
-    const exitSpy = jest.spyOn(process, 'exit');
+    const exitSpy = vi.spyOn(process, 'exit');
     
     // Create a logger with process handlers enabled
     const handlerLogFile = new LogFile({ logLevel: LogFile.DEBUG, registerProcessHandlers: true });
     handlerLogFile.start();
     
     // Create spies for methods that should be called
-    const criticalSpy = jest.spyOn(handlerLogFile, 'critical');
-    const stopSpy = jest.spyOn(handlerLogFile, 'stop');
+    const criticalSpy = vi.spyOn(handlerLogFile, 'critical');
+    const stopSpy = vi.spyOn(handlerLogFile, 'stop');
     
     // Simulate an uncaught exception
     const testError = new Error('Test uncaught exception');
@@ -859,38 +860,38 @@ describe("LogFile", () => {
   });
 
   it('should arm and disarm the rollover timer when toggled at runtime', () => {
-    jest.useFakeTimers({ doNotFake: ["nextTick"] });
-    jest.setSystemTime(new Date(2032, 1, 3, 12, 0, 0));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2032, 1, 3, 12, 0, 0));
 
     // started with rollover off: the timer must not be running
     const toggleLogFile = new LogFile({ logLevel: LogFile.DEBUG, rollover: false });
     toggleLogFile.start();
     const firstFile = toggleLogFile.file();
 
-    jest.setSystemTime(new Date(2032, 1, 4, 12, 0, 0));
-    jest.advanceTimersByTime(6000);
+    vi.setSystemTime(new Date(2032, 1, 4, 12, 0, 0));
+    vi.advanceTimersByTime(6000);
     expect(toggleLogFile.file()).toBe(firstFile);
 
     // enabling it at runtime must arm the timer, so an idle logger still rolls
     toggleLogFile.setRollover(true);
-    jest.setSystemTime(new Date(2032, 1, 5, 12, 0, 0));
-    jest.advanceTimersByTime(6000);
+    vi.setSystemTime(new Date(2032, 1, 5, 12, 0, 0));
+    vi.advanceTimersByTime(6000);
     expect(toggleLogFile.file()).toBe("./logs/log-2032-02-05.log");
 
     // disabling it must stop the timer
     toggleLogFile.setRollover(false);
     const beforeIdle = toggleLogFile.file();
-    jest.setSystemTime(new Date(2032, 1, 6, 12, 0, 0));
-    jest.advanceTimersByTime(6000);
+    vi.setSystemTime(new Date(2032, 1, 6, 12, 0, 0));
+    vi.advanceTimersByTime(6000);
     expect(toggleLogFile.file()).toBe(beforeIdle);
 
     toggleLogFile.stop();
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('should sanitize console output, not just the file', () => {
     // the console is where escape sequences would actually be interpreted
-    const consoleSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const consoleLogFile = new LogFile({ logLevel: LogFile.DEBUG, logToConsole: true });
     consoleLogFile.start();
 
@@ -907,7 +908,7 @@ describe("LogFile", () => {
   });
 
   it('should fall back to console.error when no onError callback is set', () => {
-    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const noCallbackLogFile = new LogFile({ logLevel: LogFile.DEBUG });   // no onError
     noCallbackLogFile.start();
     noCallbackLogFile.setLogDir("./logs/gone\0bad");
@@ -991,7 +992,7 @@ describe("LogFile", () => {
   });
 
   it('should describe levels, macros and options in getHelp', () => {
-    const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     logFile.getHelp();
 
     expect(logSpy).toHaveBeenCalledTimes(1);
@@ -1026,10 +1027,10 @@ describe("LogFile", () => {
   });
 
   describe("path traversal notice", () => {
-    let warnSpy: jest.SpyInstance;
+    let warnSpy: MockInstance;
 
     beforeEach(() => {
-      warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
+      warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     });
     afterEach(() => {
       warnSpy.mockRestore();
@@ -1245,8 +1246,8 @@ describe("LogFile", () => {
   });
 
   it('should not throw out of the rollover interval when the directory is gone', () => {
-    jest.useFakeTimers({ doNotFake: ["nextTick"] });
-    jest.setSystemTime(new Date(2031, 7, 20, 12, 0, 0));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2031, 7, 20, 12, 0, 0));
 
     const errors: Error[] = [];
     const intervalLogFile = new LogFile({
@@ -1259,14 +1260,14 @@ describe("LogFile", () => {
 
     // an operator removes the log directory, then the date turns over
     fs.rmSync("./logs", { recursive: true, force: true });
-    jest.setSystemTime(new Date(2031, 7, 21, 12, 0, 0));
+    vi.setSystemTime(new Date(2031, 7, 21, 12, 0, 0));
 
     // the 5s rollover interval fires with no try/catch above it
-    expect(() => jest.advanceTimersByTime(6000)).not.toThrow();
+    expect(() => vi.advanceTimersByTime(6000)).not.toThrow();
     expect(errors.length).toBeGreaterThan(0);
 
     intervalLogFile.stop();
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   describe("useServerTime", () => {
@@ -1281,12 +1282,12 @@ describe("LogFile", () => {
     const localTime = `${pad(instant.getHours())}:${pad(instant.getMinutes())}:${pad(instant.getSeconds())}`;
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     const logAt = (useServerTime: boolean): string => {
-      jest.useFakeTimers({ doNotFake: ["nextTick"] });
-      jest.setSystemTime(instant);
+      vi.useFakeTimers();
+      vi.setSystemTime(instant);
 
       const timeLogFile = new LogFile({ logLevel: LogFile.DEBUG, logStr: "%DATE%|%TIME%|%DATETIME%|%MESSAGE%" });
       timeLogFile.setUseServerTime(useServerTime);
@@ -1311,8 +1312,8 @@ describe("LogFile", () => {
     });
 
     it('should name files by the UTC date when disabled', () => {
-      jest.useFakeTimers({ doNotFake: ["nextTick"] });
-      jest.setSystemTime(instant);
+      vi.useFakeTimers();
+      vi.setSystemTime(instant);
 
       const utcLogFile = new LogFile({ logLevel: LogFile.DEBUG });
       utcLogFile.setUseServerTime(false);
@@ -1344,12 +1345,12 @@ describe("LogFile", () => {
 
   describe("date rollover", () => {
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should not truncate the log when the format has no %DATE%', () => {
-      jest.useFakeTimers({ doNotFake: ["nextTick"] });
-      jest.setSystemTime(new Date(2030, 0, 1, 12, 0, 0));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2030, 0, 1, 12, 0, 0));
 
       const fixedLogFile = new LogFile({ logLevel: LogFile.DEBUG, fileFormat: "app.log" });
       fixedLogFile.start();
@@ -1357,7 +1358,7 @@ describe("LogFile", () => {
       fixedLogFile.flushSync();
 
       // cross midnight; log() drives the rollover
-      jest.setSystemTime(new Date(2030, 0, 2, 12, 0, 0));
+      vi.setSystemTime(new Date(2030, 0, 2, 12, 0, 0));
       fixedLogFile.info("second day entry");
       fixedLogFile.flushSync();
 
@@ -1369,14 +1370,14 @@ describe("LogFile", () => {
     });
 
     it('should flush entries buffered before midnight to the previous day file', () => {
-      jest.useFakeTimers({ doNotFake: ["nextTick"] });
-      jest.setSystemTime(new Date(2030, 5, 10, 23, 59, 59));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2030, 5, 10, 23, 59, 59));
 
       const midnightLogFile = new LogFile({ logLevel: LogFile.DEBUG });
       midnightLogFile.start();
       midnightLogFile.info("logged before midnight");   // buffered, not yet flushed
 
-      jest.setSystemTime(new Date(2030, 5, 11, 0, 0, 1));
+      vi.setSystemTime(new Date(2030, 5, 11, 0, 0, 1));
       midnightLogFile.info("logged after midnight");
       midnightLogFile.flushSync();
 
@@ -1391,8 +1392,8 @@ describe("LogFile", () => {
     });
 
     it('should roll to a new file and reset the suffix when the date changes', () => {
-      jest.useFakeTimers({ doNotFake: ["nextTick"] });
-      jest.setSystemTime(new Date(2030, 2, 5, 12, 0, 0));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2030, 2, 5, 12, 0, 0));
 
       const rollLogFile = new LogFile({ logLevel: LogFile.DEBUG, maxFileSize: 500 });
       rollLogFile.start();
@@ -1402,7 +1403,7 @@ describe("LogFile", () => {
       // a size rollover should have happened, so the suffix is non-zero
       expect(fs.readdirSync("./logs").some((f: string) => /2030-03-05-\d+\.log$/.test(f))).toBe(true);
 
-      jest.setSystemTime(new Date(2030, 2, 6, 12, 0, 0));
+      vi.setSystemTime(new Date(2030, 2, 6, 12, 0, 0));
       rollLogFile.info("day two entry");
       rollLogFile.flushSync();
 

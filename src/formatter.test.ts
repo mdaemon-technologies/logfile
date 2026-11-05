@@ -83,7 +83,7 @@ describe('LogEntryFormatter', () => {
     // rendering must not touch the template again.
     const formatter = new LogEntryFormatter('%DATE% %LEVEL% %MESSAGE%');
     const template = (formatter as any).template as string;
-    const spy = jest.spyOn(String.prototype, 'split');
+    const spy = vi.spyOn(String.prototype, 'split');
     try {
       formatter.render(values);
       formatter.render(values);

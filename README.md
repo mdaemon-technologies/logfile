@@ -351,25 +351,35 @@ The `onError` callback is itself application code, so the logger protects agains
 
 ## Development
 
-The package includes a comprehensive testing setup that allows for testing the following formats:
+The source is TypeScript 7, bundled with Vite into `dist/logfile.cjs` and `dist/logfile.mjs`, and tested with Vitest. Development needs Node 22.12 or later, because Vitest does; the published package still supports Node 18.
 
-1. TypeScript source files (index.ts) before building
-2. CommonJS output (logfile.cjs) after building
+The same Vitest suite runs twice:
+
+1. Against the TypeScript source, before building
+2. Against the CommonJS bundle (`logfile.cjs`), after building
+
+A small `node:test` smoke suite in `smoke/` then checks both built bundles through the package's `exports` map. It needs no dependencies, so CI also runs it on Node 18 and 20, where the toolchain itself cannot run.
 
 ### Running Tests
 
 ```bash
+# Type-check the source and tests
+npm run typecheck
+
 # Test TypeScript source directly
 npm run test:source
 
 # Test CommonJS output
 npm run test:cjs
 
-# Run all tests (source, build CommonJS, then test each)
+# Smoke-test both built bundles with node:test
+npm run test:smoke
+
+# Run everything: type-check, source, unminified and minified bundles
 npm run test:all
 ```
 
-The testing system uses a test helper that dynamically imports the appropriate module format based on environment variables, allowing the same test suite to verify all formats.
+The test helper loads the appropriate module based on the `TEST_TARGET` environment variable, so the same test suite verifies the source and the bundle.
 
 ```js
 // Example of how to use the test helper in tests
@@ -380,15 +390,7 @@ const LogFile = await getLogFile();
 const logFile = new LogFile({ logLevel: LogFile.DEBUG });
 ```
 
-### Testing Challenges
-
-Testing different module formats in Jest can be challenging. This project addresses these challenges by:
-
-1. Using different Jest configurations for different module formats
-2. Dynamically importing modules based on the test environment
-3. Properly handling imports and mocks
-
-If you're extending the tests, be aware that different module formats may require special handling for imports, mocks, and configuration.
+To simulate filesystem failures, pass a fake through the `fileSystem` option rather than mocking the `fs` module. A module mock only reaches code loaded with `import`, and the bundle under test is loaded with `require`.
 
 ## Changelog
 
