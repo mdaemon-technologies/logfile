@@ -6,8 +6,6 @@
 [![install size](https://img.shields.io/npm/unpacked-size/@mdaemon/logfile)](https://packagephobia.com/result?p=@mdaemon/logfile)
 [![CI](https://github.com/mdaemon-technologies/logfile/actions/workflows/node.js.yml/badge.svg)](https://github.com/mdaemon-technologies/logfile/actions/workflows/node.js.yml)
 
-A node logging utility
-
 A node only async logging utility. Not applicable to a browser context.
 
 ## Install
